@@ -1,0 +1,268 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ task.title }} - Task Manager{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h1 class="mb-2">{{ task.title }}</h1>
+            <p class="text-muted">
+                Project: <a href="{% url 'project_detail' task.project.id %}">{{ task.project.name }}</a>
+            </p>
+        </div>
+        <div class="col-md-4 text-end">
+            {% if can_edit_task %}
+            <a href="{% url 'edit_task' task.id %}" class="btn btn-outline-secondary me-2">
+                <i class="fas fa-edit"></i> Edit
+            </a>
+            {% endif %}
+            {% if is_admin %}
+            <a href="{% url 'delete_task' task.id %}" class="btn btn-outline-danger">
+                <i class="fas fa-trash"></i> Delete
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Task Info -->
+        <div class="col-lg-8">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Details</h5>
+                </div>
+                <div class="card-body">
+                    <h6>Description</h6>
+                    <p>{{ task.description|linebreaks }}</p>
+                    
+                    <hr>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <h6>Status</h6>
+                            {% if can_update_status %}
+                            <select id="statusSelect" name="status" class="form-select form-select-sm w-100" data-task-id="{{ task.id }}">
+                                {% for value, label in task.STATUS_CHOICES %}
+                                    <option value="{{ value }}" {% if task.status == value %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                            {% else %}
+                            <p class="mb-1">
+                                <span class="badge status-badge-static">
+                                    {{ task.get_status_display }}
+                                </span>
+                            </p>
+                            <small class="text-muted">Only a project admin or the assigned member can update the status.</small>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <h6>Priority</h6>
+                            <p>
+                                {% if task.priority == 'high' %}
+                                    <span class="badge bg-danger">{{ task.get_priority_display }}</span>
+                                {% elif task.priority == 'medium' %}
+                                    <span class="badge bg-warning">{{ task.get_priority_display }}</span>
+                                {% else %}
+                                    <span class="badge bg-success">{{ task.get_priority_display }}</span>
+                                {% endif %}
+                            </p>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <h6>Due Date</h6>
+                            <p>
+                                {% if task.due_date %}
+                                    {{ task.due_date|date:"M d, Y H:i" }}
+                                    {% if task.is_overdue %}
+                                        <span class="badge bg-danger">Overdue</span>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="text-muted">No due date</span>
+                                {% endif %}
+                            </p>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <h6>Assigned to</h6>
+                            <p>
+                                {% if task.assigned_to %}
+                                    {{ task.assigned_to.get_full_name|default:task.assigned_to.email }}
+                                {% else %}
+                                    <span class="text-muted">Unassigned</span>
+                                {% endif %}
+                            </p>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6>Created by</h6>
+                            <p>{{ task.created_by.get_full_name|default:task.created_by.email }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <h6>Created on</h6>
+                            <p>{{ task.created_at|date:"M d, Y H:i" }}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Comments Section -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Comments ({{ comments|length }})</h5>
+                </div>
+                <div class="card-body">
+                    {% if comments %}
+                        <div class="comments-list mb-4">
+                            {% for comment in comments %}
+                            <div class="mb-3 pb-3 border-bottom">
+                                <div class="d-flex justify-content-between">
+                                    <strong>{{ comment.user.get_full_name|default:comment.user.email }}</strong>
+                                    <small class="text-muted">{{ comment.created_at|date:"M d, Y H:i" }}</small>
+                                </div>
+                                <p class="mt-2 mb-0">{{ comment.content|linebreaks }}</p>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="text-muted text-center mb-3">No comments yet</p>
+                    {% endif %}
+
+                    <hr>
+                    
+                    <h6>Add Comment</h6>
+                    <form method="post">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            {{ form.content }}
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm">
+                            <i class="fas fa-comment"></i> Post Comment
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar -->
+        <div class="col-lg-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Task Info</h5>
+                </div>
+                <div class="card-body">
+                    <h6>Project</h6>
+                    <p>
+                        <a href="{% url 'project_detail' task.project.id %}">{{ task.project.name }}</a>
+                    </p>
+                    
+                    <hr>
+                    
+                    <h6>Current Status</h6>
+                    <p>
+                        <span id="statusBadge" class="badge status-badge-static">
+                            {{ task.get_status_display }}
+                        </span>
+                    </p>
+                    
+                    <h6>Assigned To</h6>
+                    <p>
+                        {% if task.assigned_to %}
+                            <i class="fas fa-user"></i> {{ task.assigned_to.get_full_name|default:task.assigned_to.email }}
+                        {% else %}
+                            <span class="text-muted">Unassigned</span>
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Handle task status change via AJAX
+    const statusSelect = document.getElementById('statusSelect');
+
+    if (statusSelect) {
+        statusSelect.addEventListener('change', function() {
+            const select = this;
+            const taskId = select.getAttribute('data-task-id');
+            const newStatus = select.value;
+            const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || 
+                             document.querySelector('[name="csrfmiddlewaretoken"]')?.value;
+
+            // Get CSRF token from cookie if not in form
+            const getCookie = (name) => {
+                let cookieValue = null;
+                if (document.cookie && document.cookie !== '') {
+                    const cookies = document.cookie.split(';');
+                    for (let i = 0; i < cookies.length; i++) {
+                        const cookie = cookies[i].trim();
+                        if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                            cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                            break;
+                        }
+                    }
+                }
+                return cookieValue;
+            };
+
+            const token = csrfToken || getCookie('csrftoken');
+
+            fetch(`/api/tasks/${taskId}/status/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-CSRFToken': token
+                },
+                body: `status=${newStatus}`
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Update the status badge
+                    const statusBadge = document.getElementById('statusBadge');
+                    statusBadge.textContent = data.status;
+
+                    let toastContainer = document.querySelector('.toast-container');
+                    if (!toastContainer) {
+                        toastContainer = document.createElement('div');
+                        toastContainer.className = 'toast-container';
+                        document.body.appendChild(toastContainer);
+                    }
+                    
+                    // Show success message
+                    const toast = document.createElement('div');
+                    toast.className = 'toast success show';
+                    toast.innerHTML = `
+                        <div class="toast-header">
+                            <i class="fas fa-check-circle toast-icon toast-icon-success"></i>
+                            <strong>Success</strong>
+                            <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+                        </div>
+                        <div class="toast-body">
+                            Status updated to <strong>${data.status}</strong>
+                        </div>
+                    `;
+                    toastContainer.appendChild(toast);
+                    
+                    const bsToast = new bootstrap.Toast(toast, {
+                        autohide: true,
+                        delay: 3000
+                    });
+                    bsToast.show();
+                } else {
+                    alert('Error: ' + (data.error || 'Failed to update status'));
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error updating status');
+            });
+        });
+    }
+</script>
+{% endblock %}
